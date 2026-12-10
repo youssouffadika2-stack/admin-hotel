@@ -38,9 +38,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $note = $statut === 'actif' && ($activating || $r['password']) ? gestion_mail_note($id, $activating ? 'activated' : 'password_reset', $r['password']) : '';
                 flash('Hôtel modifié.' . ($r['password'] ? ' ' . gestion_credentials_message($r) : '') . $note);
             } else {
-                $pdo->prepare('INSERT INTO hotels (nom,ville,adresse,telephone,email,etoiles,description,publicite,statut,image,logo) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([...$data, $img, $logo]);
-                $newId = (int) $pdo->lastInsertId();
+                $lockName = 'admin_hotel_identifier_allocator';
+                $lock = $pdo->query("SELECT GET_LOCK('$lockName', 10)")->fetchColumn();
+                if ((int) $lock !== 1) {
+                    throw new RuntimeException("Impossible de réserver les identifiants de l'hôtel. Réessayez.");
+                }
+                try {
+                    $pdo->beginTransaction();
+                    $identifiant = hotel_next_identifiant($pdo);
+
+                    $pdo->prepare('INSERT INTO hotels (nom,ville,adresse,telephone,email,identifiant,etoiles,description,publicite,statut,image,logo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+                        ->execute([...array_slice($data, 0, 5), $identifiant, ...array_slice($data, 5), $img, $logo]);
+                    $newId = (int) $pdo->lastInsertId();
+                    $pdo->commit();
+                } catch (Throwable $ex) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $ex;
+                } finally {
+                    $releaseLock = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+                    $releaseLock->execute([$lockName]);
+                }
                 $r = gestion_sync($newId);
                 $note = $statut === 'actif' ? gestion_mail_note($newId, 'activated', $r['password']) : '';
                 flash('Hôtel ajouté. ' . gestion_credentials_message($r) . $note);
@@ -85,7 +104,7 @@ $form = isset($_GET['new']) || isset($_GET['edit']);
 header_html('Hôtels', 'hotels.php');
 
 if ($form) {
-    $h = ['id' => 0, 'nom' => '', 'ville' => '', 'adresse' => '', 'telephone' => '', 'email' => '', 'etoiles' => 3, 'description' => '', 'publicite' => '', 'statut' => 'actif', 'image' => null, 'logo' => null];
+    $h = ['id' => 0, 'nom' => '', 'ville' => '', 'adresse' => '', 'telephone' => '', 'email' => '', 'identifiant' => null, 'etoiles' => 3, 'description' => '', 'publicite' => '', 'statut' => 'actif', 'image' => null, 'logo' => null];
     if (isset($_GET['edit'])) {
         $st = $pdo->prepare('SELECT * FROM hotels WHERE id=?');
         $st->execute([(int) $_GET['edit']]);
@@ -126,7 +145,7 @@ $hotels = $pdo->query('SELECT h.*, (SELECT COUNT(*) FROM catalogues c WHERE c.ho
   <?php foreach ($hotels as $h): ?>
   <tr>
     <td><img class="thumb" style="object-fit:contain" src="<?= $h['logo'] ? '../uploads/' . e($h['logo']) : 'https://placehold.co/60x45?text=Logo' ?>"></td>
-    <td><strong><?= e($h['nom']) ?></strong><br><small class="text-warning"><?= str_repeat('★', (int) $h['etoiles']) ?></small></td>
+    <td><strong><?= e($h['nom']) ?></strong><br><small>Identifiant : <strong><?= e($h['identifiant']) ?></strong></small><br><small class="text-warning"><?= str_repeat('★', (int) $h['etoiles']) ?></small></td>
     <td><?= e($h['ville']) ?></td>
     <td><small><?= e($h['telephone']) ?><br><?= e($h['email']) ?></small></td>
     <td><a href="catalogues.php?hotel=<?= $h['id'] ?>"><?= $h['nb_cat'] ?> article(s)</a>

@@ -28,6 +28,7 @@ function header_html(string $title, string $active = ''): void
         'publicites.php' => 'Publicités (paiements)',
         'reservations.php' => 'Réservations',
         'parametres.php' => 'Mon entreprise',
+        'footer.php' => 'Pied de page du site',
         'motdepasse.php' => 'Mon mot de passe',
     ];
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';

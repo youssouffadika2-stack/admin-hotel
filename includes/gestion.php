@@ -30,6 +30,40 @@ function gestion_password(): string
     return $p;
 }
 
+/** Identifiant de connexion qui suit $dernier : une lettre et 4 chiffres (A0001 … A9999, B0001 … Z9999). */
+function identifiant_suivant(string $dernier): string
+{
+    if ($dernier === '') {
+        return 'A0001';
+    }
+    if (!preg_match('/^([A-Z])([0-9]{4})$/', $dernier, $m)) {
+        throw new RuntimeException('Le dernier identifiant enregistré est invalide.');
+    }
+    [, $lettre, $numero] = $m;
+    if ((int) $numero < 9999) {
+        return $lettre . str_pad((string) ((int) $numero + 1), 4, '0', STR_PAD_LEFT);
+    }
+    if ($lettre === 'Z') {
+        throw new RuntimeException('Tous les identifiants de A0001 à Z9999 sont attribués.');
+    }
+    return chr(ord($lettre) + 1) . '0001';
+}
+
+/**
+ * Réserve l'identifiant d'un nouvel hôtel d'après le dernier enregistré, pour éviter les répétitions.
+ * Le compteur « dernier_identifiant » empêche de réattribuer celui d'un hôtel supprimé.
+ * À appeler sous le verrou « admin_hotel_identifier_allocator », dans la transaction qui insère l'hôtel.
+ */
+function hotel_next_identifiant(PDO $pdo): string
+{
+    $dernierHotel = (string) $pdo->query('SELECT MAX(identifiant) FROM hotels')->fetchColumn();
+    $compteur = (string) $pdo->query("SELECT valeur FROM parametres WHERE cle='dernier_identifiant'")->fetchColumn();
+    $suivant = identifiant_suivant(max($dernierHotel, $compteur));
+    $pdo->prepare("INSERT INTO parametres (cle, valeur) VALUES ('dernier_identifiant', ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")
+        ->execute([$suivant]);
+    return $suivant;
+}
+
 /**
  * État d'accès automatique d'un hôtel à son espace de gestion :
  *  - suspendu par l'admin            -> suspended (manuel)
@@ -51,14 +85,25 @@ function gestion_access_state(array $h): array
     if (!$h['pub_fin']) {
         return ['status' => 'pending', 'reason' => 'payment'];
     }
-    return $h['pub_fin'] >= date('Y-m-d') ? ['status' => 'active', 'reason' => 'paid'] : ['status' => 'suspended', 'reason' => 'expired'];
+    if ($h['pub_fin'] >= date('Y-m-d')) {
+        return ['status' => 'active', 'reason' => 'paid'];
+    }
+    // Délai de grâce après la fin de la publicité (réglage « pub_grace_jours », 3 jours par défaut)
+    static $grace = null;
+    if ($grace === null) {
+        $v = db()->query("SELECT valeur FROM parametres WHERE cle='pub_grace_jours'")->fetchColumn();
+        $grace = ($v !== false && is_numeric($v)) ? max(0, (int) $v) : 3;
+    }
+    return date('Y-m-d', strtotime($h['pub_fin'] . ' +' . $grace . ' days')) >= date('Y-m-d')
+        ? ['status' => 'active', 'reason' => 'grace']
+        : ['status' => 'suspended', 'reason' => 'expired'];
 }
 
 /**
  * Crée ou met à jour l'espace de gestion d'un hôtel (tenant, hôtel, compte propriétaire, types de chambres et chambres).
  * Idempotent. $resetPassword = true génère un nouveau mot de passe.
  *
- * @return array{email:string, password:?string, created:bool}  password n'est renseigné que s'il vient d'être (re)défini
+ * @return array{email:string, password:?string, created:bool, identifiant:string}  password n'est renseigné que s'il vient d'être (re)défini
  */
 function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
 {
@@ -80,7 +125,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
             ->execute(['Chambre standard', 'Chambre confortable (offre par défaut, à personnaliser).', 25000, 2, 5, 1, $hotelId]);
     }
 
-    // identifiant de connexion : l'e-mail de l'hôtel (ou un e-mail généré s'il n'en a pas)
+    // e-mail du compte propriétaire : celui de l'hôtel (ou un e-mail généré s'il n'en a pas)
     $email = strtolower(trim((string) $h['email']));
     if ($email === '') {
         $email = 'hotel' . $hotelId . '@gestion.local';
@@ -129,7 +174,8 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
 
         if (!$owner) {
             $password = is_string($resetPassword) ? $resetPassword : gestion_password();
-            $g->prepare('INSERT INTO users (tenant_id,name,email,email_verified_at,password,is_platform_admin,created_at,updated_at) VALUES (?,?,?,?,?,0,?,?)')
+            // mot de passe provisoire : l'hôtel devra le remplacer avant d'entrer dans son espace
+            $g->prepare('INSERT INTO users (tenant_id,name,email,email_verified_at,password,must_change_password,is_platform_admin,created_at,updated_at) VALUES (?,?,?,?,?,1,0,?,?)')
                 ->execute([$tenantId, 'Gérant ' . $h['nom'], $email, $now, password_hash($password, PASSWORD_BCRYPT), $now, $now]);
             $uid = (int) $g->lastInsertId();
             $g->prepare("INSERT INTO hotel_user (hotel_id,user_id,role,created_at,updated_at) VALUES (?,?,'owner',?,?)")->execute([$lhId, $uid, $now, $now]);
@@ -137,7 +183,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
         } else {
             if ($resetPassword) {
                 $password = is_string($resetPassword) ? $resetPassword : gestion_password();
-                $g->prepare('UPDATE users SET password=?, updated_at=? WHERE id=?')->execute([password_hash($password, PASSWORD_BCRYPT), $now, $owner['id']]);
+                $g->prepare('UPDATE users SET password=?, must_change_password=1, password_visible=NULL, updated_at=? WHERE id=?')->execute([password_hash($password, PASSWORD_BCRYPT), $now, $owner['id']]);
             }
             if ($owner['email'] !== $email) {
                 $g->prepare('UPDATE users SET email=?, updated_at=? WHERE id=?')->execute([$email, $now, $owner['id']]);
@@ -177,7 +223,12 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
         $pdo->prepare('UPDATE hotels SET acces_mdp=? WHERE id=?')->execute([$password, $hotelId]);
     }
 
-    return ['email' => $email, 'password' => $password, 'created' => $created];
+    return [
+        'email' => $email,
+        'password' => $password,
+        'created' => $created,
+        'identifiant' => (string) $h['identifiant'],
+    ];
 }
 
 /** Supprime l'espace de gestion lié à un hôtel (hôtel, comptes, chambres, réservations en cascade). */
@@ -198,7 +249,7 @@ function gestion_delete(int $hotelId): void
 /** Message affichable avec les identifiants (à montrer une seule fois). */
 function gestion_credentials_message(array $r): string
 {
-    return "Accès de l'hôtel — adresse : " . GESTION_LOGIN_URL . ' · e-mail : ' . $r['email'] . ' · mot de passe : ' . $r['password'] . " (à lui communiquer, il ne sera plus affiché).";
+    return "Accès de l'hôtel — identifiant : " . $r['identifiant'] . ' · mot de passe provisoire : ' . $r['password'] . ' · adresse : ' . GESTION_LOGIN_URL . " (à lui communiquer, il ne sera plus affiché ici ; l'hôtel devra le changer à sa première connexion).";
 }
 
 /** Secret partagé avec gestion-hotel (variable BRIDGE_SECRET de son fichier .env). */

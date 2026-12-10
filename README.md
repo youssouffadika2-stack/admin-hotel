@@ -12,3 +12,10 @@ Variables d'environnement (Coolify) :
 
 Compte initial : voir `database/schema.sql` (mot de passe à changer immédiatement).
 Le dossier `uploads/` doit être un volume persistant.
+
+Chaque hôtel reçoit à l'inscription un identifiant de connexion unique : une lettre et 4 chiffres (`A0001` … `Z9999`), calculé à partir du dernier attribué. Il se connecte à l'espace de gestion avec cet identifiant et son mot de passe ; le mot de passe provisoire doit être remplacé à la première connexion.
+
+Pour une base existante, avant d'utiliser cette version :
+
+1. exécutez une seule fois `database/migrations/20261128_add_hotel_login_identifier.sql` (MySQL 8 ou compatible) sur la base de l'administration ;
+2. lancez `php artisan migrate` dans gestion-hotel.

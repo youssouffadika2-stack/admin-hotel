@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS hotels (
   adresse VARCHAR(255) DEFAULT NULL,
   telephone VARCHAR(40) DEFAULT NULL,
   email VARCHAR(150) DEFAULT NULL,
+  identifiant CHAR(5) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL UNIQUE, -- identifiant de connexion (A0001)
   etoiles TINYINT NOT NULL DEFAULT 3,
   description TEXT,
   publicite VARCHAR(255) DEFAULT NULL,
