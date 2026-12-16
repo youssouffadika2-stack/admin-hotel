@@ -1,5 +1,5 @@
 <?php
-// Pont avec gestion-hotel (base laravel_hotel) : crée le compte et l'espace de gestion de chaque hôtel de la page welcome
+// Pont avec gestion-hotel (même base `hotel`, tables de gestion sans préfixe) : crée le compte et l'espace de gestion de chaque hôtel de la page welcome
 declare(strict_types=1);
 
 define('GESTION_BASE_URL', rtrim(env_or('GESTION_BASE_URL', 'http://localhost:8000'), '/')); // site de gestion
