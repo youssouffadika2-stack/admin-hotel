@@ -3,7 +3,7 @@ require __DIR__ . '/app.php';
 $u = require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $st = db()->prepare('SELECT mot_de_passe FROM admins WHERE id=?');
+    $st = db()->prepare('SELECT mot_de_passe FROM vitrine_admins WHERE id=?');
     $st->execute([$u['id']]);
     $hash = $st->fetchColumn();
     $new = $_POST['nouveau'] ?? '';
@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (strlen($new) < 8 || $new !== ($_POST['confirmation'] ?? '')) {
         flash('Le nouveau mot de passe doit faire 8 caractères minimum et être confirmé à l\'identique.', 'danger');
     } else {
-        db()->prepare('UPDATE admins SET mot_de_passe=? WHERE id=?')->execute([password_hash($new, PASSWORD_DEFAULT), $u['id']]);
+        db()->prepare('UPDATE vitrine_admins SET mot_de_passe=? WHERE id=?')->execute([password_hash($new, PASSWORD_DEFAULT), $u['id']]);
         flash('Mot de passe modifié.');
     }
     redirect('motdepasse.php');

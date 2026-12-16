@@ -5,14 +5,14 @@ $pdo = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
-    $st = $pdo->prepare('SELECT gestion_reservation_id FROM reservations WHERE id=?');
+    $st = $pdo->prepare('SELECT gestion_reservation_id FROM vitrine_reservations WHERE id=?');
     $st->execute([$id]);
     $row = $st->fetch();
     if ($row && ($_POST['action'] ?? '') === 'delete') {
-        $pdo->prepare('DELETE FROM reservations WHERE id=?')->execute([$id]);
+        $pdo->prepare('DELETE FROM vitrine_reservations WHERE id=?')->execute([$id]);
         flash('Réservation retirée de la liste (elle reste dans l\'espace de l\'hôtel).');
     } elseif ($row && !$row['gestion_reservation_id'] && array_key_exists($_POST['statut'] ?? '', STATUTS_RESA)) {
-        $pdo->prepare('UPDATE reservations SET statut=? WHERE id=?')->execute([$_POST['statut'], $id]);
+        $pdo->prepare('UPDATE vitrine_reservations SET statut=? WHERE id=?')->execute([$_POST['statut'], $id]);
         flash('Réservation mise à jour.');
     }
     redirect('reservations.php');
@@ -25,7 +25,7 @@ $sql = "SELECT r.*, h.nom AS hotel, c.titre,
        WHEN lr.status = 'cancelled' THEN 'annulee'
        ELSE 'confirmee' END AS statut_reel,
   lr.code AS code_gestion
-  FROM reservations r JOIN hotels h ON h.id=r.hotel_id JOIN catalogues c ON c.id=r.catalogue_id
+  FROM vitrine_reservations r JOIN vitrine_hotels h ON h.id=r.hotel_id JOIN vitrine_catalogues c ON c.id=r.catalogue_id
   LEFT JOIN " . GESTION_DB . ".reservations lr ON lr.id = r.gestion_reservation_id
   ORDER BY r.id DESC";
 $rows = $pdo->query($sql)->fetchAll();

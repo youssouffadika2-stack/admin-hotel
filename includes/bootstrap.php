@@ -7,7 +7,7 @@ session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 // Réglages : variables d'environnement en production (Coolify), valeurs WAMP par défaut en local
 function env_or(string $k, string $d): string { $v = getenv($k); return $v === false || $v === '' ? $d : $v; }
 define('DB_HOST', env_or('DB_HOST', 'localhost'));
-define('DB_NAME', env_or('DB_NAME', 'hotels'));
+define('DB_NAME', env_or('DB_NAME', 'hotel'));
 define('DB_USER', env_or('DB_USER', 'root'));
 define('DB_PASS', env_or('DB_PASS', ''));
 const UPLOAD_DIR = __DIR__ . '/../uploads/';

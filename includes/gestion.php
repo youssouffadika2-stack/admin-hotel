@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 define('GESTION_BASE_URL', rtrim(env_or('GESTION_BASE_URL', 'http://localhost:8000'), '/')); // site de gestion
 define('GESTION_LOGIN_URL', GESTION_BASE_URL . '/login');
-define('GESTION_DB', env_or('GESTION_DB', 'laravel_hotel'));
+define('GESTION_DB', env_or('GESTION_DB', DB_NAME));
 const GESTION_STATUTS = ['en_attente' => 'pending', 'actif' => 'active', 'suspendu' => 'suspended'];
 
 function gestion_db(): PDO
@@ -56,10 +56,10 @@ function identifiant_suivant(string $dernier): string
  */
 function hotel_next_identifiant(PDO $pdo): string
 {
-    $dernierHotel = (string) $pdo->query('SELECT MAX(identifiant) FROM hotels')->fetchColumn();
-    $compteur = (string) $pdo->query("SELECT valeur FROM parametres WHERE cle='dernier_identifiant'")->fetchColumn();
+    $dernierHotel = (string) $pdo->query('SELECT MAX(identifiant) FROM vitrine_hotels')->fetchColumn();
+    $compteur = (string) $pdo->query("SELECT valeur FROM vitrine_parametres WHERE cle='dernier_identifiant'")->fetchColumn();
     $suivant = identifiant_suivant(max($dernierHotel, $compteur));
-    $pdo->prepare("INSERT INTO parametres (cle, valeur) VALUES ('dernier_identifiant', ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")
+    $pdo->prepare("INSERT INTO vitrine_parametres (cle, valeur) VALUES ('dernier_identifiant', ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")
         ->execute([$suivant]);
     return $suivant;
 }
@@ -91,7 +91,7 @@ function gestion_access_state(array $h): array
     // Délai de grâce après la fin de la publicité (réglage « pub_grace_jours », 3 jours par défaut)
     static $grace = null;
     if ($grace === null) {
-        $v = db()->query("SELECT valeur FROM parametres WHERE cle='pub_grace_jours'")->fetchColumn();
+        $v = db()->query("SELECT valeur FROM vitrine_parametres WHERE cle='pub_grace_jours'")->fetchColumn();
         $grace = ($v !== false && is_numeric($v)) ? max(0, (int) $v) : 3;
     }
     return date('Y-m-d', strtotime($h['pub_fin'] . ' +' . $grace . ' days')) >= date('Y-m-d')
@@ -110,7 +110,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
     $pdo = db();
     $g = gestion_db();
 
-    $st = $pdo->prepare('SELECT * FROM hotels WHERE id=?');
+    $st = $pdo->prepare('SELECT * FROM vitrine_hotels WHERE id=?');
     $st->execute([$hotelId]);
     $h = $st->fetch();
     if (!$h) {
@@ -118,10 +118,10 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
     }
 
     // réservation automatique : un hôtel sans aucune offre reçoit une chambre standard par défaut (modifiable dans « Catalogues »)
-    $nbCat = $pdo->prepare('SELECT COUNT(*) FROM catalogues WHERE hotel_id=?');
+    $nbCat = $pdo->prepare('SELECT COUNT(*) FROM vitrine_catalogues WHERE hotel_id=?');
     $nbCat->execute([$hotelId]);
     if (!(int) $nbCat->fetchColumn()) {
-        $pdo->prepare('INSERT INTO catalogues (titre,description,prix,capacite,nb_chambres,disponible,hotel_id) VALUES (?,?,?,?,?,?,?)')
+        $pdo->prepare('INSERT INTO vitrine_catalogues (titre,description,prix,capacite,nb_chambres,disponible,hotel_id) VALUES (?,?,?,?,?,?,?)')
             ->execute(['Chambre standard', 'Chambre confortable (offre par défaut, à personnaliser).', 25000, 2, 5, 1, $hotelId]);
     }
 
@@ -129,7 +129,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
     $email = strtolower(trim((string) $h['email']));
     if ($email === '') {
         $email = 'hotel' . $hotelId . '@gestion.local';
-        $pdo->prepare('UPDATE hotels SET email=? WHERE id=?')->execute([$email, $hotelId]);
+        $pdo->prepare('UPDATE vitrine_hotels SET email=? WHERE id=?')->execute([$email, $hotelId]);
     }
 
     $now = date('Y-m-d H:i:s');
@@ -154,7 +154,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
             $g->prepare('UPDATE hotels SET name=?, city=?, updated_at=? WHERE id=?')->execute([$h['nom'], $h['ville'], $now, $lhId]);
             $g->prepare('UPDATE tenants SET name=?, updated_at=? WHERE id=?')->execute([$h['nom'], $now, $tenantId]);
         }
-        $pdo->prepare('UPDATE hotels SET gestion_hotel_id=? WHERE id=?')->execute([$lhId, $hotelId]);
+        $pdo->prepare('UPDATE vitrine_hotels SET gestion_hotel_id=? WHERE id=?')->execute([$lhId, $hotelId]);
 
         // le statut décidé par l'admin général commande l'accès de l'hôtel à son espace
         $status = gestion_access_state($h)['status'];
@@ -191,7 +191,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
         }
 
         // 3. catalogue -> types de chambres + chambres
-        $cats = $pdo->prepare('SELECT * FROM catalogues WHERE hotel_id=?');
+        $cats = $pdo->prepare('SELECT * FROM vitrine_catalogues WHERE hotel_id=?');
         $cats->execute([$hotelId]);
         $nextNum = (int) $g->query("SELECT COALESCE(MAX(CAST(number AS UNSIGNED)),100) FROM rooms WHERE hotel_id=$lhId")->fetchColumn();
         foreach ($cats->fetchAll() as $c) {
@@ -220,7 +220,7 @@ function gestion_sync(int $hotelId, bool|string $resetPassword = false): array
     }
 
     if ($password !== null) { // copie consultable par l'administrateur générale
-        $pdo->prepare('UPDATE hotels SET acces_mdp=? WHERE id=?')->execute([$password, $hotelId]);
+        $pdo->prepare('UPDATE vitrine_hotels SET acces_mdp=? WHERE id=?')->execute([$password, $hotelId]);
     }
 
     return [

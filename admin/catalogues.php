@@ -3,7 +3,7 @@ require __DIR__ . '/app.php';
 require_login();
 $pdo = db();
 
-$hotels = $pdo->query('SELECT id, nom FROM hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
+$hotels = $pdo->query('SELECT id, nom FROM vitrine_hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
 $hotelId = (int) ($_GET['hotel'] ?? $_POST['hotel_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -20,26 +20,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $img = save_image($_FILES['image'] ?? []);
             if ($id) {
                 if ($img) {
-                    $old = $pdo->prepare('SELECT image FROM catalogues WHERE id=?');
+                    $old = $pdo->prepare('SELECT image FROM vitrine_catalogues WHERE id=?');
                     $old->execute([$id]);
                     delete_image($old->fetchColumn() ?: null);
-                    $pdo->prepare('UPDATE catalogues SET image=? WHERE id=?')->execute([$img, $id]);
+                    $pdo->prepare('UPDATE vitrine_catalogues SET image=? WHERE id=?')->execute([$img, $id]);
                 }
-                $pdo->prepare('UPDATE catalogues SET titre=?,description=?,prix=?,capacite=?,nb_chambres=?,disponible=?,hotel_id=? WHERE id=?')
+                $pdo->prepare('UPDATE vitrine_catalogues SET titre=?,description=?,prix=?,capacite=?,nb_chambres=?,disponible=?,hotel_id=? WHERE id=?')
                     ->execute([...$data, $hotelId, $id]);
                 gestion_sync($hotelId);
                 flash('Article modifié.');
             } else {
-                $pdo->prepare('INSERT INTO catalogues (titre,description,prix,capacite,nb_chambres,disponible,hotel_id,image) VALUES (?,?,?,?,?,?,?,?)')
+                $pdo->prepare('INSERT INTO vitrine_catalogues (titre,description,prix,capacite,nb_chambres,disponible,hotel_id,image) VALUES (?,?,?,?,?,?,?,?)')
                     ->execute([...$data, $hotelId, $img]);
                 gestion_sync($hotelId);
                 flash("Article ajouté au catalogue (chambres créées dans l'espace de l'hôtel).");
             }
         } elseif ($action === 'delete') {
-            $old = $pdo->prepare('SELECT image FROM catalogues WHERE id=?');
+            $old = $pdo->prepare('SELECT image FROM vitrine_catalogues WHERE id=?');
             $old->execute([$id]);
             delete_image($old->fetchColumn() ?: null);
-            $pdo->prepare('DELETE FROM catalogues WHERE id=?')->execute([$id]);
+            $pdo->prepare('DELETE FROM vitrine_catalogues WHERE id=?')->execute([$id]);
             gestion_db()->prepare('UPDATE room_types SET vitrine_catalogue_id=NULL WHERE vitrine_catalogue_id=?')->execute([$id]);
             flash('Article supprimé.');
         }
@@ -69,7 +69,7 @@ if (!$hotelId || !isset($hotels[$hotelId])) {
 if (isset($_GET['new']) || isset($_GET['edit'])) {
     $c = ['id' => 0, 'titre' => '', 'description' => '', 'prix' => '', 'capacite' => 2, 'nb_chambres' => 3, 'disponible' => 1, 'image' => null];
     if (isset($_GET['edit'])) {
-        $st = $pdo->prepare('SELECT * FROM catalogues WHERE id=? AND hotel_id=?');
+        $st = $pdo->prepare('SELECT * FROM vitrine_catalogues WHERE id=? AND hotel_id=?');
         $st->execute([(int) $_GET['edit'], $hotelId]);
         $c = $st->fetch() ?: redirect('catalogues.php?hotel=' . $hotelId);
     }
@@ -92,7 +92,7 @@ if (isset($_GET['new']) || isset($_GET['edit'])) {
     exit;
 }
 
-$st = $pdo->prepare('SELECT * FROM catalogues WHERE hotel_id=? ORDER BY id DESC');
+$st = $pdo->prepare('SELECT * FROM vitrine_catalogues WHERE hotel_id=? ORDER BY id DESC');
 $st->execute([$hotelId]);
 $items = $st->fetchAll();
 ?>

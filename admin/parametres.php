@@ -5,21 +5,21 @@ $pdo = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (['entreprise', 'telephone', 'email'] as $cle) {
-        $pdo->prepare('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
+        $pdo->prepare('INSERT INTO vitrine_parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
             ->execute([$cle, substr(trim($_POST[$cle] ?? ''), 0, 255)]);
     }
     // Prix de la publicité (FCFA) et délai de grâce (jours) : nombres entiers positifs, vides autorisés pour les prix
     foreach (['pub_prix_trimestre', 'pub_prix_semestre', 'pub_prix_annuel'] as $cle) {
         $v = preg_replace('/\D+/', '', (string) ($_POST[$cle] ?? ''));
-        $pdo->prepare('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')->execute([$cle, substr($v, 0, 12)]);
+        $pdo->prepare('INSERT INTO vitrine_parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')->execute([$cle, substr($v, 0, 12)]);
     }
     $grace = max(0, min(90, (int) ($_POST['pub_grace_jours'] ?? 3)));
-    $pdo->prepare('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')->execute(['pub_grace_jours', (string) $grace]);
+    $pdo->prepare('INSERT INTO vitrine_parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')->execute(['pub_grace_jours', (string) $grace]);
     flash('Paramètres enregistrés.');
     redirect('parametres.php');
 }
 
-$p = $pdo->query('SELECT cle, valeur FROM parametres')->fetchAll(PDO::FETCH_KEY_PAIR);
+$p = $pdo->query('SELECT cle, valeur FROM vitrine_parametres')->fetchAll(PDO::FETCH_KEY_PAIR);
 header_html('Mon entreprise', 'parametres.php');
 ?>
 <h3 class="mb-1">Coordonnées de l'entreprise de gestion</h3>

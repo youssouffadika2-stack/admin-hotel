@@ -21,16 +21,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id) {
                 foreach (['image' => $img, 'logo' => $logo] as $col => $new) {
                     if ($new) {
-                        $old = $pdo->prepare("SELECT $col FROM hotels WHERE id=?");
+                        $old = $pdo->prepare("SELECT $col FROM vitrine_hotels WHERE id=?");
                         $old->execute([$id]);
                         delete_image($old->fetchColumn() ?: null);
-                        $pdo->prepare("UPDATE hotels SET $col=? WHERE id=?")->execute([$new, $id]);
+                        $pdo->prepare("UPDATE vitrine_hotels SET $col=? WHERE id=?")->execute([$new, $id]);
                     }
                 }
-                $old = $pdo->prepare('SELECT statut FROM hotels WHERE id=?');
+                $old = $pdo->prepare('SELECT statut FROM vitrine_hotels WHERE id=?');
                 $old->execute([$id]);
                 $oldStatut = (string) $old->fetchColumn();
-                $pdo->prepare('UPDATE hotels SET nom=?,ville=?,adresse=?,telephone=?,email=?,etoiles=?,description=?,publicite=?,statut=? WHERE id=?')
+                $pdo->prepare('UPDATE vitrine_hotels SET nom=?,ville=?,adresse=?,telephone=?,email=?,etoiles=?,description=?,publicite=?,statut=? WHERE id=?')
                     ->execute([...$data, $id]);
                 // Première validation (en attente -> actif) : mot de passe généré et envoyé par e-mail. Une réactivation après suspension garde le même mot de passe.
                 $activating = $statut === 'actif' && $oldStatut === 'en_attente';
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->beginTransaction();
                     $identifiant = hotel_next_identifiant($pdo);
 
-                    $pdo->prepare('INSERT INTO hotels (nom,ville,adresse,telephone,email,identifiant,etoiles,description,publicite,statut,image,logo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+                    $pdo->prepare('INSERT INTO vitrine_hotels (nom,ville,adresse,telephone,email,identifiant,etoiles,description,publicite,statut,image,logo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
                         ->execute([...array_slice($data, 0, 5), $identifiant, ...array_slice($data, 5), $img, $logo]);
                     $newId = (int) $pdo->lastInsertId();
                     $pdo->commit();
@@ -65,10 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('Hôtel ajouté. ' . gestion_credentials_message($r) . $note);
             }
         } elseif ($action === 'statut' && array_key_exists($_POST['statut'] ?? '', STATUTS_HOTEL)) {
-            $old = $pdo->prepare('SELECT statut FROM hotels WHERE id=?');
+            $old = $pdo->prepare('SELECT statut FROM vitrine_hotels WHERE id=?');
             $old->execute([$id]);
             $oldStatut = (string) $old->fetchColumn();
-            $pdo->prepare('UPDATE hotels SET statut=? WHERE id=?')->execute([$_POST['statut'], $id]);
+            $pdo->prepare('UPDATE vitrine_hotels SET statut=? WHERE id=?')->execute([$_POST['statut'], $id]);
             // Validation (passage à « actif ») : nouveau mot de passe généré et envoyé automatiquement par e-mail à l'hôtel.
             $activating = $_POST['statut'] === 'actif' && $oldStatut === 'en_attente';
             $r = gestion_sync($id, $activating);
@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Statut mis à jour.' . ($r['password'] ? ' ' . gestion_credentials_message($r) : '') . $note);
         } elseif ($action === 'acces') {
             $r = gestion_sync($id, true);
-            $st = $pdo->prepare('SELECT statut FROM hotels WHERE id=?');
+            $st = $pdo->prepare('SELECT statut FROM vitrine_hotels WHERE id=?');
             $st->execute([$id]);
             $note = $st->fetchColumn() === 'actif'
                 ? gestion_mail_note($id, 'password_reset', $r['password'])
@@ -84,13 +84,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash(gestion_credentials_message($r) . $note, 'info');
         } elseif ($action === 'delete') {
             // supprime aussi les images des catalogues (les lignes partent en cascade)
-            $imgs = $pdo->prepare('SELECT image FROM catalogues WHERE hotel_id=? UNION SELECT image FROM hotels WHERE id=? UNION SELECT logo FROM hotels WHERE id=? UNION SELECT fichier FROM photos WHERE hotel_id=?');
+            $imgs = $pdo->prepare('SELECT image FROM vitrine_catalogues WHERE hotel_id=? UNION SELECT image FROM vitrine_hotels WHERE id=? UNION SELECT logo FROM vitrine_hotels WHERE id=? UNION SELECT fichier FROM vitrine_photos WHERE hotel_id=?');
             $imgs->execute([$id, $id, $id, $id]);
             foreach ($imgs->fetchAll(PDO::FETCH_COLUMN) as $f) {
                 delete_image($f);
             }
             gestion_delete($id);
-            $pdo->prepare('DELETE FROM hotels WHERE id=?')->execute([$id]);
+            $pdo->prepare('DELETE FROM vitrine_hotels WHERE id=?')->execute([$id]);
             flash('Hôtel supprimé avec son catalogue et ses réservations.');
         }
     } catch (RuntimeException $ex) {
@@ -106,7 +106,7 @@ header_html('Hôtels', 'hotels.php');
 if ($form) {
     $h = ['id' => 0, 'nom' => '', 'ville' => '', 'adresse' => '', 'telephone' => '', 'email' => '', 'identifiant' => null, 'etoiles' => 3, 'description' => '', 'publicite' => '', 'statut' => 'actif', 'image' => null, 'logo' => null];
     if (isset($_GET['edit'])) {
-        $st = $pdo->prepare('SELECT * FROM hotels WHERE id=?');
+        $st = $pdo->prepare('SELECT * FROM vitrine_hotels WHERE id=?');
         $st->execute([(int) $_GET['edit']]);
         $h = $st->fetch() ?: redirect('hotels.php');
     }
@@ -136,8 +136,8 @@ if ($form) {
     exit;
 }
 
-$hotels = $pdo->query('SELECT h.*, (SELECT COUNT(*) FROM catalogues c WHERE c.hotel_id=h.id) AS nb_cat, (SELECT COUNT(*) FROM catalogues c WHERE c.hotel_id=h.id AND c.disponible=1) AS nb_dispo,
-  (SELECT COUNT(*) FROM reservations r WHERE r.hotel_id=h.id) AS nb_res FROM hotels h ORDER BY FIELD(h.statut,"en_attente","actif","suspendu"), h.id DESC')->fetchAll();
+$hotels = $pdo->query('SELECT h.*, (SELECT COUNT(*) FROM vitrine_catalogues c WHERE c.hotel_id=h.id) AS nb_cat, (SELECT COUNT(*) FROM vitrine_catalogues c WHERE c.hotel_id=h.id AND c.disponible=1) AS nb_dispo,
+  (SELECT COUNT(*) FROM vitrine_reservations r WHERE r.hotel_id=h.id) AS nb_res FROM vitrine_hotels h ORDER BY FIELD(h.statut,"en_attente","actif","suspendu"), h.id DESC')->fetchAll();
 ?>
 <div class="d-flex justify-content-between mb-3"><h3>Hôtels inscrits (<?= count($hotels) ?>)</h3><a class="btn btn-dark" href="?new=1"><i class="bi bi-plus-lg"></i> Ajouter un hôtel</a></div>
 <table class="table table-striped align-middle">

@@ -4,15 +4,15 @@ require_login();
 
 $n = fn(string $sql) => (int) db()->query($sql)->fetchColumn();
 $stats = [
-    ['Hôtels actifs', $n("SELECT COUNT(*) FROM hotels WHERE statut='actif'"), 'success'],
-    ['Hôtels en publicité (payée)', $n('SELECT COUNT(*) FROM hotels WHERE pub_fin >= CURDATE()'), 'info'],
-    ['Inscriptions en attente', $n("SELECT COUNT(*) FROM hotels WHERE statut='en_attente'"), 'warning'],
-    ['Articles de catalogue', $n('SELECT COUNT(*) FROM catalogues'), 'primary'],
-    ['Réservations en attente', $n("SELECT COUNT(*) FROM reservations WHERE statut='en_attente'"), 'danger'],
+    ['Hôtels actifs', $n("SELECT COUNT(*) FROM vitrine_hotels WHERE statut='actif'"), 'success'],
+    ['Hôtels en publicité (payée)', $n('SELECT COUNT(*) FROM vitrine_hotels WHERE pub_fin >= CURDATE()'), 'info'],
+    ['Inscriptions en attente', $n("SELECT COUNT(*) FROM vitrine_hotels WHERE statut='en_attente'"), 'warning'],
+    ['Articles de catalogue', $n('SELECT COUNT(*) FROM vitrine_catalogues'), 'primary'],
+    ['Réservations en attente', $n("SELECT COUNT(*) FROM vitrine_reservations WHERE statut='en_attente'"), 'danger'],
 ];
-$revenu = (int) db()->query('SELECT COALESCE(SUM(montant),0) FROM paiements_pub')->fetchColumn();
+$revenu = (int) db()->query('SELECT COALESCE(SUM(montant),0) FROM vitrine_paiements_pub')->fetchColumn();
 $stats[] = ['Revenus publicité', money($revenu), 'dark'];
-$derniers = db()->query('SELECT r.*, h.nom AS hotel, c.titre FROM reservations r JOIN hotels h ON h.id=r.hotel_id JOIN catalogues c ON c.id=r.catalogue_id ORDER BY r.id DESC LIMIT 8')->fetchAll();
+$derniers = db()->query('SELECT r.*, h.nom AS hotel, c.titre FROM vitrine_reservations r JOIN vitrine_hotels h ON h.id=r.hotel_id JOIN vitrine_catalogues c ON c.id=r.catalogue_id ORDER BY r.id DESC LIMIT 8')->fetchAll();
 
 header_html('Tableau de bord', 'index.php');
 ?>

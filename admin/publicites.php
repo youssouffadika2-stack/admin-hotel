@@ -5,7 +5,7 @@ $pdo = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['hotel_id'] ?? 0);
-    $st = $pdo->prepare('SELECT pub_fin FROM hotels WHERE id=?');
+    $st = $pdo->prepare('SELECT pub_fin FROM vitrine_hotels WHERE id=?');
     $st->execute([$id]);
     $hotel = $st->fetch();
     if (!$hotel) {
@@ -26,11 +26,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fin = date('Y-m-d', strtotime($debut . ' +' . ($jours - 1) . ' days'));
         $mode = substr(trim($_POST['mode'] ?? ''), 0, 40);
         $pdo->beginTransaction();
-        $pdo->prepare('INSERT INTO paiements_pub (hotel_id,montant,jours,mode,debut,fin) VALUES (?,?,?,?,?,?)')->execute([$id, $montant, $jours, $mode, $debut, $fin]);
-        $pdo->prepare("UPDATE hotels SET pub_fin=?, statut=IF(statut='en_attente','actif',statut) WHERE id=?")->execute([$fin, $id]);
+        $pdo->prepare('INSERT INTO vitrine_paiements_pub (hotel_id,montant,jours,mode,debut,fin) VALUES (?,?,?,?,?,?)')->execute([$id, $montant, $jours, $mode, $debut, $fin]);
+        $pdo->prepare("UPDATE vitrine_hotels SET pub_fin=?, statut=IF(statut='en_attente','actif',statut) WHERE id=?")->execute([$fin, $id]);
         $pdo->commit();
         gestion_sync($id); // l'hôtel est activé automatiquement dans son espace
-        $dispo = $pdo->prepare('SELECT COUNT(*) FROM catalogues WHERE hotel_id=? AND disponible=1');
+        $dispo = $pdo->prepare('SELECT COUNT(*) FROM vitrine_catalogues WHERE hotel_id=? AND disponible=1');
         $dispo->execute([$id]);
         if ($dispo->fetchColumn()) {
             flash("Paiement enregistré : publicité active jusqu'au " . $fin . '.');
@@ -39,15 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'arreter') {
         // fin immédiate de la période payée : l'hôtel disparaît de l'accueil et son accès à la gestion est suspendu
-        $pdo->prepare('UPDATE hotels SET pub_fin=DATE_SUB(CURDATE(), INTERVAL 1 DAY) WHERE id=?')->execute([$id]);
+        $pdo->prepare('UPDATE vitrine_hotels SET pub_fin=DATE_SUB(CURDATE(), INTERVAL 1 DAY) WHERE id=?')->execute([$id]);
         gestion_sync($id);
         flash("Publicité arrêtée : l'hôtel disparaît de l'accueil et son accès à la gestion est suspendu (il voit automatiquement le message l'invitant à vous appeler).");
     }
     redirect('publicites.php');
 }
 
-$hotels = $pdo->query('SELECT h.id,h.nom,h.ville,h.statut,h.pub_fin,(SELECT COUNT(*) FROM catalogues c WHERE c.hotel_id=h.id AND c.disponible=1) AS nb_dispo, (SELECT COALESCE(SUM(montant),0) FROM paiements_pub p WHERE p.hotel_id=h.id) AS total_paye FROM hotels h ORDER BY h.pub_fin IS NULL, h.pub_fin DESC, h.nom')->fetchAll();
-$histo = $pdo->query('SELECT p.*, h.nom FROM paiements_pub p JOIN hotels h ON h.id=p.hotel_id ORDER BY p.id DESC LIMIT 15')->fetchAll();
+$hotels = $pdo->query('SELECT h.id,h.nom,h.ville,h.statut,h.pub_fin,(SELECT COUNT(*) FROM vitrine_catalogues c WHERE c.hotel_id=h.id AND c.disponible=1) AS nb_dispo, (SELECT COALESCE(SUM(montant),0) FROM vitrine_paiements_pub p WHERE p.hotel_id=h.id) AS total_paye FROM vitrine_hotels h ORDER BY h.pub_fin IS NULL, h.pub_fin DESC, h.nom')->fetchAll();
+$histo = $pdo->query('SELECT p.*, h.nom FROM vitrine_paiements_pub p JOIN vitrine_hotels h ON h.id=p.hotel_id ORDER BY p.id DESC LIMIT 15')->fetchAll();
 $today = date('Y-m-d');
 
 header_html('Publicités', 'publicites.php');

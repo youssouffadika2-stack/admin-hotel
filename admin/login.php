@@ -2,7 +2,7 @@
 require __DIR__ . '/app.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $st = db()->prepare('SELECT * FROM admins WHERE email = ?');
+    $st = db()->prepare('SELECT * FROM vitrine_admins WHERE email = ?');
     $st->execute([trim($_POST['email'] ?? '')]);
     $a = $st->fetch();
     if ($a && password_verify($_POST['mot_de_passe'] ?? '', $a['mot_de_passe'])) {

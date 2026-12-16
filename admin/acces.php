@@ -4,7 +4,7 @@ require_login();
 $pdo = db();
 
 $hotelId = (int) ($_GET['hotel'] ?? $_POST['hotel_id'] ?? 0);
-$st = $pdo->prepare('SELECT * FROM hotels WHERE id=?');
+$st = $pdo->prepare('SELECT * FROM vitrine_hotels WHERE id=?');
 $st->execute([$hotelId]);
 $h = $st->fetch() ?: redirect('hotels.php');
 
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($mdp !== '' && strlen($mdp) < 8) {
             throw new RuntimeException('Le mot de passe doit faire 8 caractères minimum.');
         }
-        $pdo->prepare('UPDATE hotels SET email=? WHERE id=?')->execute([$email, $hotelId]);
+        $pdo->prepare('UPDATE vitrine_hotels SET email=? WHERE id=?')->execute([$email, $hotelId]);
         // mot de passe vide = on ne change que l'e-mail (sauf si le compte n'existe pas encore : il est alors généré)
         $r = gestion_sync($hotelId, $mdp !== '' ? $mdp : false);
         flash($r['password'] ? gestion_credentials_message($r) : 'E-mail mis à jour (mot de passe inchangé).', 'info');
@@ -42,7 +42,7 @@ header_html('Accès de l\'hôtel', 'hotels.php');
   <div>Adresse : <?= e(GESTION_LOGIN_URL) ?></div>
   <div>Mot de passe provisoire : <?php if ($h['acces_mdp']): ?><strong id="mdp" style="font-family:monospace"><?= e($h['acces_mdp']) ?></strong>
     <div class="form-text">Valable jusqu'à ce que l'hôtel choisisse son propre mot de passe.</div>
-    <?php else: ?><em class="text-muted">non enregistré (compte créé avant la sauvegarde des mots de passe : les mots de passe sont chiffrés et ne peuvent pas être retrouvés). Définissez-en un nouveau ci-dessous : il restera visible ici.</em><?php endif; ?></div>
+    <?php else: ?><em class="text-muted">pas encore enregistré pour ce compte (créé avant la sauvegarde des mots de passe). Saisissez ou générez un mot de passe ci-dessous : il sera enregistré et restera toujours visible ici.</em><?php endif; ?></div>
 </div></div>
 <form method="post" class="col-md-5"><?= csrf_field() ?>
   <input type="hidden" name="hotel_id" value="<?= $hotelId ?>">

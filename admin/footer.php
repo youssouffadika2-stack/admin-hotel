@@ -28,14 +28,14 @@ const FOOTER_OPTIONS = [
 
 function footer_save(PDO $pdo, string $cle, string $valeur): void
 {
-    $pdo->prepare('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
+    $pdo->prepare('INSERT INTO vitrine_parametres (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
         ->execute([$cle, $valeur]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['reset'])) {
         $cles = array_merge(array_keys(FOOTER_TEXTES), array_keys(FOOTER_LIENS), array_keys(FOOTER_OPTIONS));
-        $pdo->prepare('DELETE FROM parametres WHERE cle IN (' . implode(',', array_fill(0, count($cles), '?')) . ')')->execute($cles);
+        $pdo->prepare('DELETE FROM vitrine_parametres WHERE cle IN (' . implode(',', array_fill(0, count($cles), '?')) . ')')->execute($cles);
         flash('Pied de page remis aux textes par défaut.');
         redirect('footer.php');
     }
@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('footer.php');
 }
 
-$p = $pdo->query("SELECT cle, valeur FROM parametres WHERE cle LIKE 'footer\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+$p = $pdo->query("SELECT cle, valeur FROM vitrine_parametres WHERE cle LIKE 'footer\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
 header_html('Pied de page du site', 'footer.php');
 ?>
 <h3 class="mb-1">Pied de page de la page d'accueil</h3>

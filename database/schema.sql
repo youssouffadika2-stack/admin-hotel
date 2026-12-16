@@ -1,14 +1,14 @@
-CREATE DATABASE IF NOT EXISTS hotels CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE hotels;
+CREATE DATABASE IF NOT EXISTS hotel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE hotel;
 
-CREATE TABLE IF NOT EXISTS admins (
+CREATE TABLE IF NOT EXISTS vitrine_admins (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nom VARCHAR(100) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
   mot_de_passe VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS hotels (
+CREATE TABLE IF NOT EXISTS vitrine_hotels (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nom VARCHAR(150) NOT NULL,
   ville VARCHAR(100) NOT NULL,
@@ -24,11 +24,11 @@ CREATE TABLE IF NOT EXISTS hotels (
   statut ENUM('en_attente','actif','suspendu') NOT NULL DEFAULT 'en_attente',
   pub_fin DATE DEFAULT NULL,
   acces_mdp VARCHAR(100) DEFAULT NULL, -- dernier mot de passe donné à l'hôtel (consultable par l'admin)
-  gestion_hotel_id INT DEFAULT NULL, -- hôtel correspondant dans gestion-hotel (laravel_hotel.hotels)
+  gestion_hotel_id INT DEFAULT NULL, -- hôtel correspondant dans gestion-hotel (hotel.hotels)
   cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS catalogues (
+CREATE TABLE IF NOT EXISTS vitrine_catalogues (
   id INT AUTO_INCREMENT PRIMARY KEY,
   hotel_id INT NOT NULL,
   titre VARCHAR(150) NOT NULL,
@@ -38,20 +38,20 @@ CREATE TABLE IF NOT EXISTS catalogues (
   nb_chambres INT NOT NULL DEFAULT 3, -- nombre de chambres créées dans gestion-hotel pour cette offre
   image VARCHAR(60) DEFAULT NULL,
   disponible TINYINT(1) NOT NULL DEFAULT 1,
-  FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE CASCADE
+  FOREIGN KEY (hotel_id) REFERENCES vitrine_hotels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Galerie de photos de chaque hôtel (matériel pour les publicités)
-CREATE TABLE IF NOT EXISTS photos (
+CREATE TABLE IF NOT EXISTS vitrine_photos (
   id INT AUTO_INCREMENT PRIMARY KEY,
   hotel_id INT NOT NULL,
   fichier VARCHAR(60) NOT NULL,
   legende VARCHAR(150) DEFAULT NULL,
   cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE CASCADE
+  FOREIGN KEY (hotel_id) REFERENCES vitrine_hotels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS reservations (
+CREATE TABLE IF NOT EXISTS vitrine_reservations (
   id INT AUTO_INCREMENT PRIMARY KEY,
   hotel_id INT NOT NULL,
   catalogue_id INT NOT NULL,
@@ -65,12 +65,12 @@ CREATE TABLE IF NOT EXISTS reservations (
   statut ENUM('en_attente','confirmee','annulee') NOT NULL DEFAULT 'en_attente',
   gestion_reservation_id INT DEFAULT NULL,
   cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE CASCADE,
-  FOREIGN KEY (catalogue_id) REFERENCES catalogues(id) ON DELETE CASCADE
+  FOREIGN KEY (hotel_id) REFERENCES vitrine_hotels(id) ON DELETE CASCADE,
+  FOREIGN KEY (catalogue_id) REFERENCES vitrine_catalogues(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Paiements de publicité : un hôtel n'apparaît sur la page d'accueil que tant que hotels.pub_fin >= aujourd'hui
-CREATE TABLE IF NOT EXISTS paiements_pub (
+CREATE TABLE IF NOT EXISTS vitrine_paiements_pub (
   id INT AUTO_INCREMENT PRIMARY KEY,
   hotel_id INT NOT NULL,
   montant DECIMAL(12,0) NOT NULL,
@@ -79,11 +79,11 @@ CREATE TABLE IF NOT EXISTS paiements_pub (
   debut DATE NOT NULL,
   fin DATE NOT NULL,
   cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE CASCADE
+  FOREIGN KEY (hotel_id) REFERENCES vitrine_hotels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Coordonnées de l'entreprise de gestion : affichées aux hôtels dont l'accès est suspendu
-CREATE TABLE IF NOT EXISTS parametres (
+CREATE TABLE IF NOT EXISTS vitrine_parametres (
   cle VARCHAR(40) PRIMARY KEY,
   valeur VARCHAR(255) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB;

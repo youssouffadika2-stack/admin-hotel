@@ -3,7 +3,7 @@ require __DIR__ . '/app.php';
 require_login();
 $pdo = db();
 
-$hotels = $pdo->query('SELECT id, nom FROM hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
+$hotels = $pdo->query('SELECT id, nom FROM vitrine_hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
 $hotelId = (int) ($_GET['hotel'] ?? 0);
 
 header_html('Créer une publicité', 'affiche.php');
@@ -20,16 +20,16 @@ if (!isset($hotels[$hotelId])) {
     footer_html();
     exit;
 }
-$st = $pdo->prepare('SELECT * FROM hotels WHERE id=?');
+$st = $pdo->prepare('SELECT * FROM vitrine_hotels WHERE id=?');
 $st->execute([$hotelId]);
 $h = $st->fetch();
-$st = $pdo->prepare('SELECT fichier FROM photos WHERE hotel_id=? ORDER BY id DESC');
+$st = $pdo->prepare('SELECT fichier FROM vitrine_photos WHERE hotel_id=? ORDER BY id DESC');
 $st->execute([$hotelId]);
 $photos = $st->fetchAll(PDO::FETCH_COLUMN);
 if ($h['image'] && !in_array($h['image'], $photos, true)) {
     array_unshift($photos, $h['image']);
 }
-$st = $pdo->prepare('SELECT MIN(prix) FROM catalogues WHERE hotel_id=? AND disponible=1');
+$st = $pdo->prepare('SELECT MIN(prix) FROM vitrine_catalogues WHERE hotel_id=? AND disponible=1');
 $st->execute([$hotelId]);
 $prix = $st->fetchColumn();
 ?>

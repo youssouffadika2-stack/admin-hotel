@@ -5,8 +5,8 @@ Variables d'environnement (Coolify) :
 | Variable | Rôle |
 |---|---|
 | `DB_HOST`, `DB_USER`, `DB_PASS` | accès MySQL (même serveur que gestion-hotel) |
-| `DB_NAME` | base de l'administration (défaut `hotels`) — à créer avec `database/schema.sql` |
-| `GESTION_DB` | base de l'espace de gestion (défaut `laravel_hotel`) |
+| `DB_NAME` | base de l'administration (défaut `hotel`, base unique) — tables de l'admin préfixées `vitrine_`, à créer avec `database/schema.sql` |
+| `GESTION_DB` | base de l'espace de gestion (défaut : la même que `DB_NAME`) |
 | `GESTION_BASE_URL` | adresse publique de gestion-hotel, ex. `https://gestion.mondomaine.com` |
 | `BRIDGE_SECRET` | même valeur que `BRIDGE_SECRET` de gestion-hotel |
 

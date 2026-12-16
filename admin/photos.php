@@ -3,7 +3,7 @@ require __DIR__ . '/app.php';
 require_login();
 $pdo = db();
 
-$hotels = $pdo->query('SELECT id, nom FROM hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
+$hotels = $pdo->query('SELECT id, nom FROM vitrine_hotels ORDER BY nom')->fetchAll(PDO::FETCH_KEY_PAIR);
 $hotelId = (int) ($_GET['hotel'] ?? $_POST['hotel_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($hotels[$hotelId])) {
@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($hotels[$hotelId])) {
             try {
                 $name = save_image(['error' => $f['error'][$i], 'size' => $f['size'][$i], 'tmp_name' => $f['tmp_name'][$i]]);
                 if ($name) {
-                    $pdo->prepare('INSERT INTO photos (hotel_id,fichier,legende) VALUES (?,?,?)')
+                    $pdo->prepare('INSERT INTO vitrine_photos (hotel_id,fichier,legende) VALUES (?,?,?)')
                         ->execute([$hotelId, $name, substr(trim($_POST['legende'] ?? ''), 0, 150)]);
                     $ok++;
                 }
@@ -31,32 +31,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($hotels[$hotelId])) {
             flash($err ?? 'Aucune photo sélectionnée.', 'danger');
         }
     } elseif ($action === 'legende') {
-        $pdo->prepare('UPDATE photos SET legende=? WHERE id=? AND hotel_id=?')
+        $pdo->prepare('UPDATE vitrine_photos SET legende=? WHERE id=? AND hotel_id=?')
             ->execute([substr(trim($_POST['legende'] ?? ''), 0, 150), (int) $_POST['id'], $hotelId]);
         flash('Légende modifiée.');
     } elseif ($action === 'principale') {
         // utilise cette photo comme photo principale de l'hôtel (affichée sur la page d'accueil)
-        $st = $pdo->prepare('SELECT fichier FROM photos WHERE id=? AND hotel_id=?');
+        $st = $pdo->prepare('SELECT fichier FROM vitrine_photos WHERE id=? AND hotel_id=?');
         $st->execute([(int) $_POST['id'], $hotelId]);
         if ($fichier = $st->fetchColumn()) {
-            $cur = $pdo->prepare('SELECT image FROM hotels WHERE id=?');
+            $cur = $pdo->prepare('SELECT image FROM vitrine_hotels WHERE id=?');
             $cur->execute([$hotelId]);
             $old = $cur->fetchColumn();
             // l'ancienne photo principale n'est supprimée que si elle n'est pas dans la galerie
-            $inGallery = $pdo->prepare('SELECT COUNT(*) FROM photos WHERE fichier=?');
+            $inGallery = $pdo->prepare('SELECT COUNT(*) FROM vitrine_photos WHERE fichier=?');
             $inGallery->execute([$old]);
             if ($old && !$inGallery->fetchColumn()) {
                 delete_image($old);
             }
-            $pdo->prepare('UPDATE hotels SET image=? WHERE id=?')->execute([$fichier, $hotelId]);
+            $pdo->prepare('UPDATE vitrine_hotels SET image=? WHERE id=?')->execute([$fichier, $hotelId]);
             flash('Photo principale mise à jour.');
         }
     } elseif ($action === 'delete') {
-        $st = $pdo->prepare('SELECT fichier FROM photos WHERE id=? AND hotel_id=?');
+        $st = $pdo->prepare('SELECT fichier FROM vitrine_photos WHERE id=? AND hotel_id=?');
         $st->execute([(int) $_POST['id'], $hotelId]);
         if ($fichier = $st->fetchColumn()) {
-            $pdo->prepare('DELETE FROM photos WHERE id=?')->execute([(int) $_POST['id']]);
-            $used = $pdo->prepare('SELECT (SELECT COUNT(*) FROM hotels WHERE image=? OR logo=?) + (SELECT COUNT(*) FROM catalogues WHERE image=?)');
+            $pdo->prepare('DELETE FROM vitrine_photos WHERE id=?')->execute([(int) $_POST['id']]);
+            $used = $pdo->prepare('SELECT (SELECT COUNT(*) FROM vitrine_hotels WHERE image=? OR logo=?) + (SELECT COUNT(*) FROM vitrine_catalogues WHERE image=?)');
             $used->execute([$fichier, $fichier, $fichier]);
             if (!$used->fetchColumn()) {
                 delete_image($fichier);
@@ -81,10 +81,10 @@ if (!isset($hotels[$hotelId])) {
     footer_html();
     exit;
 }
-$st = $pdo->prepare('SELECT * FROM photos WHERE hotel_id=? ORDER BY id DESC');
+$st = $pdo->prepare('SELECT * FROM vitrine_photos WHERE hotel_id=? ORDER BY id DESC');
 $st->execute([$hotelId]);
 $photos = $st->fetchAll();
-$cur = $pdo->prepare('SELECT image FROM hotels WHERE id=?');
+$cur = $pdo->prepare('SELECT image FROM vitrine_hotels WHERE id=?');
 $cur->execute([$hotelId]);
 $principale = $cur->fetchColumn();
 ?>
